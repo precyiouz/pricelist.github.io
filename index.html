@@ -100,6 +100,11 @@
       box-shadow: 0 6px 14px rgba(255, 107, 157, 0.45);
     }
 
+    .btn-primary:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
     .btn-secondary {
       background: #e8f6ff;
       color: #2f7bb0;
@@ -241,7 +246,7 @@
 
     .pkg-row {
       display: grid;
-      grid-template-columns: 1fr 1fr 80px auto;
+      grid-template-columns: 1fr 1fr 72px auto;
       gap: 6px;
       align-items: center;
     }
@@ -306,7 +311,6 @@
       align-items: center;
     }
 
-    /* Soft glow vignette di poster */
     .poster::before {
       content: "";
       position: absolute;
@@ -360,7 +364,7 @@
       max-width: 100%;
     }
 
-    /* KARTU KEMASAN (Blister Packaging / Hang-tab Card) */
+    /* KARTU KEMASAN (Hang-tab Card) */
     .packaging-card {
       position: relative;
       width: 100%;
@@ -377,7 +381,7 @@
       margin-bottom: 18px;
     }
 
-    /* Lubang Gantungan (Hang Hole) di atas kartu */
+    /* Lubang Gantungan (Hang Hole) */
     .hang-hole-wrap {
       display: flex;
       justify-content: center;
@@ -420,7 +424,7 @@
       margin-bottom: 18px;
     }
 
-    /* Mode Menu Biasa (List bernomor) */
+    /* Mode Menu Biasa */
     .simple-menu-list {
       list-style: none;
       display: flex;
@@ -474,7 +478,7 @@
       white-space: nowrap;
     }
 
-    /* Mode Multi-Paket (Grid kartu kecil di dalam kemasan) */
+    /* Mode Multi-Paket */
     .multi-menu-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -627,10 +631,6 @@
         height: auto;
         border-right: none;
         border-bottom: 2px dashed var(--panel-border);
-      }
-
-      .poster {
-        transform-origin: top center;
       }
     }
 
@@ -903,7 +903,6 @@
   <script>
     const STORAGE_KEY = 'pastel_pricelist_editor_v1';
 
-    // Data Contoh Awal (bisa langsung diganti lewat editor)
     const DEFAULT_STATE = {
       storeName: 'Berry Milk Studio',
       tagline: 'hemat, lucu & siap pakai!',
@@ -1006,7 +1005,14 @@
       }
     }
 
-    // Referensi Elemen DOM
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     const el = {
       storeName: document.getElementById('inputStoreName'),
       tagline: document.getElementById('inputTagline'),
@@ -1024,7 +1030,7 @@
       sticker2: document.getElementById('inputSticker2'),
       menuMode: document.getElementById('selectMenuMode'),
       productListEditor: document.getElementById('productListEditor'),
-      // Poster
+      posterCanvas: document.getElementById('posterCanvas'),
       posterTagline: document.getElementById('posterTagline'),
       posterTitle: document.getElementById('posterTitle'),
       posterMenuTitle: document.getElementById('posterMenuTitle'),
@@ -1080,17 +1086,13 @@
 
       el.posterTagline.textContent = state.tagline;
       el.posterTagline.style.display = state.tagline.trim() ? 'block' : 'none';
-
       el.posterTitle.textContent = state.storeName || 'Nama Toko';
       el.posterMenuTitle.textContent = state.menuTitle || 'menu';
-
       el.posterPayment.textContent = state.payment;
       el.posterPayment.style.display = state.payment.trim() ? 'block' : 'none';
-
       el.posterNote.textContent = state.note;
       el.posterNote.style.display = state.note.trim() ? 'block' : 'none';
 
-      // Render Menu
       if (state.menuMode === 'simple') {
         const ul = document.createElement('ul');
         ul.className = 'simple-menu-list';
@@ -1152,9 +1154,9 @@
         header.innerHTML = `
           <strong style="font-size:0.84rem; color:#c94e7b;">Produk #${idx + 1}</strong>
           <div style="display:flex; gap:4px;">
-            <button class="btn-icon" title="Naikkan" data-action="up" data-idx="${idx}">↑</button>
-            <button class="btn-icon" title="Turunkan" data-action="down" data-idx="${idx}">↓</button>
-            <button class="btn-danger" data-action="del" data-idx="${idx}">Hapus</button>
+            <button type="button" class="btn-icon" title="Naikkan" data-action="up" data-idx="${idx}">↑</button>
+            <button type="button" class="btn-icon" title="Turunkan" data-action="down" data-idx="${idx}">↓</button>
+            <button type="button" class="btn-danger" data-action="del" data-idx="${idx}">Hapus</button>
           </div>
         `;
         box.appendChild(header);
@@ -1198,7 +1200,6 @@
           row.appendChild(priceInput);
           box.appendChild(row);
         } else {
-          // Mode Multi-Paket
           if (!Array.isArray(p.packages)) p.packages = [];
           p.packages.forEach((pkg, pIdx) => {
             const pr = document.createElement('div');
@@ -1235,3 +1236,160 @@
             });
 
             const delPkg = document.createElement('button');
+            delPkg.type = 'button';
+            delPkg.className = 'btn-danger';
+            delPkg.textContent = '×';
+            delPkg.addEventListener('click', () => {
+              state.products[idx].packages.splice(pIdx, 1);
+              saveState();
+              renderProductEditor();
+              renderPoster();
+            });
+
+            pr.appendChild(lbl);
+            pr.appendChild(dur);
+            pr.appendChild(prc);
+            pr.appendChild(delPkg);
+            box.appendChild(pr);
+          });
+
+          const addPkgBtn = document.createElement('button');
+          addPkgBtn.type = 'button';
+          addPkgBtn.className = 'btn-secondary';
+          addPkgBtn.textContent = '+ Tambah Paket';
+          addPkgBtn.addEventListener('click', () => {
+            state.products[idx].packages.push({ label: 'Baru', duration: '1 Hari', price: '10k' });
+            saveState();
+            renderProductEditor();
+            renderPoster();
+          });
+          box.appendChild(addPkgBtn);
+        }
+
+        el.productListEditor.appendChild(box);
+      });
+    }
+
+    // Event Aksi Produk (Naik, Turun, Hapus)
+    el.productListEditor.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const idx = Number(btn.dataset.idx);
+
+      if (action === 'up' && idx > 0) {
+        [state.products[idx - 1], state.products[idx]] = [state.products[idx], state.products[idx - 1]];
+      } else if (action === 'down' && idx < state.products.length - 1) {
+        [state.products[idx + 1], state.products[idx]] = [state.products[idx], state.products[idx + 1]];
+      } else if (action === 'del') {
+        state.products.splice(idx, 1);
+      }
+      saveState();
+      renderProductEditor();
+      renderPoster();
+    });
+
+    // Binding Input Teks & Warna
+    const bindInput = (inputEl, key) => {
+      inputEl.addEventListener('input', (e) => {
+        state[key] = e.target.value;
+        saveState();
+        renderPoster();
+      });
+    };
+
+    bindInput(el.storeName, 'storeName');
+    bindInput(el.tagline, 'tagline');
+    bindInput(el.menuTitle, 'menuTitle');
+    bindInput(el.payment, 'payment');
+    bindInput(el.note, 'note');
+    bindInput(el.bgColor, 'bgColor');
+    bindInput(el.accentPink, 'accentPink');
+    bindInput(el.accentBlue, 'accentBlue');
+    bindInput(el.titleShadow, 'titleShadow');
+    bindInput(el.fontTitle, 'fontTitle');
+    bindInput(el.fontBody, 'fontBody');
+    bindInput(el.sticker1, 'sticker1');
+    bindInput(el.sticker2, 'sticker2');
+
+    el.toggleDecor.addEventListener('change', (e) => {
+      state.showDecor = e.target.checked;
+      saveState();
+      renderPoster();
+    });
+
+    el.menuMode.addEventListener('change', (e) => {
+      state.menuMode = e.target.value;
+      saveState();
+      renderProductEditor();
+      renderPoster();
+    });
+
+    el.btnAddProduct.addEventListener('click', () => {
+      state.products.push({
+        id: Date.now(),
+        name: 'Produk Baru',
+        duration: '1 Hari',
+        price: '10k',
+        packages: [{ label: 'Basic', duration: '1 Hari', price: '10k' }]
+      });
+      saveState();
+      renderProductEditor();
+      renderPoster();
+    });
+
+    el.btnResetDemo.addEventListener('click', () => {
+      if (confirm('Kembalikan semua isi ke contoh awal?')) {
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        saveState();
+        syncInputs();
+        renderProductEditor();
+        renderPoster();
+      }
+    });
+
+    el.btnClearStorage.addEventListener('click', () => {
+      if (confirm('Hapus data yang tersimpan di browser?')) {
+        localStorage.removeItem(STORAGE_KEY);
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        syncInputs();
+        renderProductEditor();
+        renderPoster();
+      }
+    });
+
+    // Export Poster ke PNG Resolusi Tinggi (tanpa editor)
+    el.btnDownload.addEventListener('click', async () => {
+      const originalText = el.btnDownload.textContent;
+      el.btnDownload.disabled = true;
+      el.btnDownload.textContent = 'Memproses...';
+
+      try {
+        const canvas = await html2canvas(el.posterCanvas, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: null
+        });
+        const link = document.createElement('a');
+        const safeName = (state.storeName || 'pricelist')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-');
+        link.download = `${safeName}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } catch (err) {
+        alert('Gagal mengekspor PNG. Pastikan koneksi internet aktif saat memuat font/library.');
+        console.error(err);
+      } finally {
+        el.btnDownload.disabled = false;
+        el.btnDownload.textContent = originalText;
+      }
+    });
+
+    // Inisialisasi
+    syncInputs();
+    renderProductEditor();
+    renderPoster();
+  </script>
+</body>
+</html>
